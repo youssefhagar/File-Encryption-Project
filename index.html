@@ -1,0 +1,1585 @@
+<!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><title>ShareGuard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: brand header, a 5-stage pipeline strip that lights up while the real crypto runs,
+   then a workspace (tabs) beside a sticky terminal-style process log. */
+:root{
+  --bg:#eef3f6; --surface:#ffffff; --surface-2:#f4f8fa; --ink:#10202e; --muted:#566878; --line:#d3dee6;
+  --accent:#0a78ad; --accent-ink:#ffffff; --accent-soft:#e0f1f9;
+  --ok:#0b7a54; --ok-soft:#dbf3e9; --warn:#955700; --warn-soft:#fdf0d2; --bad:#b3261e; --bad-soft:#fbe3e0;
+  --btn-enc:#047857; --btn-dec:#b45309; --btn-danger:#b91c1c;
+  --term-bg:#0c1822; --term-ink:#c9d6e2; --term-step:#4cc3f5; --term-ok:#5be08f; --term-bad:#ff8a80; --term-warn:#fbbf24; --term-dim:#7389a0; --term-line:#1b2f3f;
+  --f-ar:'IBM Plex Sans Arabic',system-ui,'Segoe UI',Tahoma,sans-serif;
+  --f-brand:'Space Grotesk','IBM Plex Sans Arabic',system-ui,sans-serif;
+  --f-mono:'JetBrains Mono',ui-monospace,Consolas,'Courier New',monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#09131c; --surface:#0f1c28; --surface-2:#142435; --ink:#e5edf4; --muted:#8fa4b6; --line:#233647;
+    --accent:#38bdf8; --accent-ink:#04202f; --accent-soft:#0f3043;
+    --ok:#4ade80; --ok-soft:#0f3324; --warn:#fbbf24; --warn-soft:#3a2b0a; --bad:#f87171; --bad-soft:#3d1717;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#09131c; --surface:#0f1c28; --surface-2:#142435; --ink:#e5edf4; --muted:#8fa4b6; --line:#233647;
+  --accent:#38bdf8; --accent-ink:#04202f; --accent-soft:#0f3043;
+  --ok:#4ade80; --ok-soft:#0f3324; --warn:#fbbf24; --warn-soft:#3a2b0a; --bad:#f87171; --bad-soft:#3d1717;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-ar);font-size:15px;line-height:1.65}
+.wrap{max-width:1200px;margin:0 auto;padding-block:20px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+h1,h2,h3,p{margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand svg{width:44px;height:44px;flex:none;color:var(--accent)}
+.brand h1{font-family:var(--f-brand);font-size:28px;line-height:1.1;letter-spacing:-.01em;color:var(--accent)}
+.brand p{color:var(--muted);font-size:13.5px}
+.top-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.chips li{font-family:var(--f-mono);font-size:12px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:500;font-size:14px;line-height:1.3}
+.btn:hover{border-color:var(--accent)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.sm{padding:4px 10px;font-size:12.5px}
+.btn.enc,.btn.dec,.btn.danger,.btn.primary{color:#fff;border-color:transparent}
+.btn.enc{background:var(--btn-enc)} .btn.dec{background:var(--btn-dec)} .btn.danger{background:var(--btn-danger)}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.big{width:100%;padding:12px 16px;font-size:15.5px;font-weight:600}
+.btn.enc:hover,.btn.dec:hover,.btn.danger:hover{filter:brightness(1.1);border-color:transparent}
+
+/* pipeline */
+.pipe-wrap{padding:16px 18px 18px;display:flex;flex-direction:column;gap:12px}
+.pipe-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px}
+.pipe-head h2{font-size:16px;font-weight:600}
+.pipe-head span{font-size:13px;color:var(--muted)}
+.pipe{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.node{position:relative;border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;min-width:0;transition:background .2s,border-color .2s}
+.node .n{grid-row:span 2;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-family:var(--f-mono);font-size:13px;border:1.5px solid var(--muted);color:var(--muted)}
+.node b{font-weight:600;font-size:13.5px;min-width:0;overflow-wrap:anywhere}
+.node small{font-size:12px;color:var(--muted);min-width:0}
+.node .st{position:absolute;inset-block-start:6px;inset-inline-end:10px;font-size:11px;font-weight:600}
+.node.active{border-color:var(--accent);background:var(--accent-soft)}
+.node.active .n{border-color:var(--accent);color:var(--accent);animation:pulse 1s ease-in-out infinite}
+.node.active .st{color:var(--accent)}
+.node.done{border-color:var(--ok);background:var(--ok-soft)}
+.node.done .n{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+.node.done .st{color:var(--ok)}
+.node.fail{border-color:var(--bad);background:var(--bad-soft)}
+.node.fail .n{background:var(--bad);border-color:var(--bad);color:var(--surface)}
+.node.fail .st{color:var(--bad)}
+@keyframes pulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 25%,transparent)}}
+@media (prefers-reduced-motion:reduce){.node.active .n{animation:none}}
+
+/* main grid */
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+.work{min-width:0;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--line);background:var(--surface-2);overflow-x:auto}
+.tab{flex:1 0 auto;padding:12px 16px;border:0;border-bottom:3px solid transparent;background:none;cursor:pointer;font-weight:600;font-size:14.5px;color:var(--muted);white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);background:var(--surface)}
+.tab:hover{color:var(--ink)}
+.pane{padding:18px;display:flex;flex-direction:column;gap:16px}
+.pane[hidden]{display:none}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field>label,.lbl{font-weight:600;font-size:13.5px}
+.hint{font-size:12.5px;color:var(--muted)}
+.input,.area{width:100%;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-width:0}
+.area{font-family:var(--f-mono);font-size:12px;line-height:1.55;resize:vertical;direction:ltr;text-align:left}
+.area.txt{font-family:var(--f-ar);font-size:14px;direction:rtl;text-align:right}
+.input.mono{font-family:var(--f-mono);font-size:13px;direction:ltr;text-align:left}
+.input:focus,.area:focus{border-color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row>.grow{flex:1 1 220px;min-width:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;align-self:flex-start}
+.seg button{border:0;background:var(--surface-2);padding:6px 16px;cursor:pointer;font-size:13.5px;font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.drop{display:flex;flex-direction:column;align-items:center;gap:4px;border:1.5px dashed var(--line);border-radius:8px;padding:22px 14px;text-align:center;cursor:pointer;background:var(--surface-2)}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+details{border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
+details>summary{cursor:pointer;padding:9px 12px;font-weight:600;font-size:13.5px}
+details>div{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.keyline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.tag{font-family:var(--f-mono);font-size:12px;color:var(--accent);direction:ltr;overflow-wrap:anywhere}
+
+/* banner */
+.banner{border-radius:8px;padding:11px 14px;font-weight:600;font-size:14px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted)}
+.banner.ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.banner.bad{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.banner.warn{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
+.banner.ready{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+
+/* results */
+.out{border-top:1px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:14px}
+.out[hidden]{display:none}
+.out h3{font-size:15px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:0}
+.metrics div{border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--surface-2)}
+.metrics dt{font-size:12px;color:var(--muted)}
+.metrics dd{margin:0;font-family:var(--f-mono);font-size:16px;font-weight:500;direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+.bytes{display:flex;flex-direction:column;gap:8px}
+.bytes div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.bytes span{font-size:12px;font-weight:600;color:var(--muted)}
+.bytes code{font-family:var(--f-mono);font-size:12px;direction:ltr;text-align:left;overflow-wrap:anywhere;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+.bytes .ct{color:var(--accent)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 12px;text-align:start;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{background:var(--surface-2);font-weight:600;font-size:12.5px;color:var(--muted)}
+td.m{font-family:var(--f-mono);font-size:12px;direction:ltr;text-align:left;overflow-wrap:anywhere}
+.preview{border:1px solid var(--line);border-radius:8px;background:var(--surface-2);padding:12px;max-height:240px;overflow:auto}
+.preview pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--f-ar);font-size:14px}
+.preview img{display:block;max-height:220px;border-radius:6px}
+.lab{display:flex;flex-direction:column;gap:10px}
+.lab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.lab-grid .btn{justify-content:flex-start;text-align:start;flex-direction:column;align-items:flex-start;gap:0;padding:8px 12px}
+.lab-grid .btn small{font-weight:400;color:var(--muted);font-size:12px}
+.pem{max-height:150px}
+.warnbox{font-size:12.5px;color:var(--warn);background:var(--warn-soft);border-radius:8px;padding:8px 12px}
+
+/* log */
+.logp{position:sticky;top:calc(12px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--term-bg);border-color:var(--term-line)}
+.log-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--term-line);color:var(--term-ink)}
+.log-head h2{font-size:14px;font-weight:600}
+.log-head .btn{background:transparent;color:var(--term-ink);border-color:var(--term-line)}
+.log{direction:ltr;text-align:left;font-family:var(--f-mono);font-size:12px;line-height:1.7;color:var(--term-ink);padding:12px 14px;height:min(560px,70vh);overflow:auto}
+.log div{overflow-wrap:anywhere;white-space:pre-wrap}
+.log .step{color:var(--term-step)} .log .success{color:var(--term-ok)} .log .error{color:var(--term-bad)} .log .warn{color:var(--term-warn)} .log .info{color:var(--term-ink)} .log .dim{color:var(--term-dim)}
+
+/* learn */
+.learn{display:flex;flex-direction:column;gap:14px}
+.learn>h2{font-size:19px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{padding:16px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.card h3{font-size:15px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.card h3 bdi{font-family:var(--f-mono);font-size:13px;color:var(--accent)}
+.card p{font-size:13.5px;color:var(--muted)}
+.aval{padding:18px;display:flex;flex-direction:column;gap:12px}
+.aval h3{font-size:16px}
+.aval .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.hash{font-family:var(--f-mono);font-size:13px;direction:ltr;text-align:left;overflow-wrap:anywhere;letter-spacing:.02em}
+.hash mark{background:var(--bad-soft);color:var(--bad);border-radius:2px}
+.diff{font-weight:600}
+footer{font-size:12.5px;color:var(--muted)}
+
+/* docs: concepts, python viewer, mapping */
+.docs{display:flex;flex-direction:column;gap:14px}
+.docs>h2{font-size:19px}
+.docs>p.sub{color:var(--muted);font-size:14px}
+.dtabs{display:flex;flex-wrap:wrap;gap:6px}
+.dtabs button{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600;font-size:14px;color:var(--muted)}
+.dtabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.dpane{display:flex;flex-direction:column;gap:14px}
+.dpane[hidden]{display:none}
+.gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
+.term{padding:14px 16px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.term .en{font-family:var(--f-mono);font-size:12.5px;color:var(--accent);direction:ltr;text-align:right}
+.term h3{font-size:15px}
+.term p{font-size:13.5px;color:var(--muted)}
+.term p bdi{font-family:var(--f-mono);font-size:12.5px;color:var(--ink)}
+.notes{padding:14px 16px;border-radius:10px;background:var(--warn-soft);border:1px solid var(--warn);display:flex;flex-direction:column;gap:6px}
+.notes h3{font-size:15px;color:var(--warn)}
+.notes ul{margin:0;padding-inline-start:20px;font-size:13.5px;display:flex;flex-direction:column;gap:4px}
+.codewrap{display:grid;grid-template-columns:minmax(230px,310px) minmax(0,1fr);gap:14px;align-items:start}
+.seclist{display:flex;flex-direction:column;gap:2px;max-height:600px;overflow:auto;padding:8px;min-width:0}
+.seclist h4{margin:8px 6px 2px;font-size:12px;color:var(--muted);letter-spacing:.04em}
+.seclist h4:first-child{margin-top:2px}
+.secbtn{text-align:start;border:1px solid transparent;background:none;padding:6px 10px;border-radius:8px;cursor:pointer;display:flex;flex-direction:column;gap:0;min-width:0}
+.secbtn:hover{background:var(--surface-2)}
+.secbtn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.secbtn span{font-size:13.5px;font-weight:600}
+.secbtn small{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);direction:ltr;text-align:right}
+.codebox{min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.explain{padding:12px 16px;border-bottom:1px solid var(--line);background:var(--accent-soft);display:flex;flex-direction:column;gap:6px}
+.explain h3{font-size:15px}
+.explain p{font-size:13.5px}
+.explain .js{font-family:var(--f-mono);font-size:12px;direction:ltr;text-align:left;color:var(--muted);overflow-wrap:anywhere}
+.codebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.code{direction:ltr;text-align:left;font-family:var(--f-mono);font-size:12.5px;line-height:1.6;height:500px;overflow:auto;position:relative;background:var(--surface-2)}
+.code-in{min-width:max-content}
+.code .l{display:flex;white-space:pre}
+.code .ln{flex:none;width:46px;text-align:right;padding-right:12px;color:var(--muted);user-select:none;font-variant-numeric:tabular-nums}
+.code .tx{white-space:pre;padding-right:16px}
+.code .l.hl{background:color-mix(in srgb,var(--accent) 20%,transparent)}
+.code .k{color:var(--accent);font-weight:500}.code .s{color:var(--ok)}.code .c{color:var(--muted);font-style:italic}.code .nm{color:var(--warn)}
+@media (max-width:900px){.codewrap{grid-template-columns:minmax(0,1fr)}.seclist{max-height:240px}.code{height:420px}}
+#toast{position:fixed;inset-inline:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));margin:0 auto;max-width:360px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+#toast.show{opacity:1}
+
+@media (max-width:960px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .logp{position:static}
+  .log{height:360px}
+}
+@media (max-width:760px){
+  .pipe{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:480px){
+  .brand h1{font-size:24px}
+  .pane{padding:14px}
+}
+</style>
+
+<div class="wrap" dir="rtl" lang="ar">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 4 7 10v12c0 11 7.3 18.4 17 22 9.7-3.600 17-11 17-22V10L24 4Z"/><circle cx="24" cy="21" r="4.500"/><path d="M24 25.500V33M24 29.500h3.500"/></svg>
+      <div>
+        <h1 dir="ltr">ShareGuard</h1>
+        <p>محاكي تشفير الملفات الهجين: كل خطوة بتتنفذ فعلاً جوه المتصفح</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <ul class="chips" dir="ltr"><li>AES-256-CBC</li><li>RSA-2048 OAEP</li><li>SHA-256</li></ul>
+      <button class="btn sm" id="themeBtn" type="button">الوضع الداكن / الفاتح</button>
+    </div>
+  </header>
+
+  <section class="panel pipe-wrap" aria-label="مراحل العملية">
+    <div class="pipe-head"><h2 id="pipeTitle">مسار التشفير</h2><span id="pipeHint">الخطوات بتنور واحدة واحدة وانت بتشغل العملية</span></div>
+    <ol class="pipe" id="pipe"></ol>
+  </section>
+
+  <main class="grid">
+    <section class="panel work">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="t-enc" aria-selected="true" aria-controls="p-enc" type="button">تشفير</button>
+        <button class="tab" role="tab" id="t-dec" aria-selected="false" aria-controls="p-dec" type="button">فك التشفير والتحقق</button>
+        <button class="tab" role="tab" id="t-keys" aria-selected="false" aria-controls="p-keys" type="button">مفاتيح RSA</button>
+      </div>
+
+      <!-- ENCRYPT -->
+      <div class="pane" id="p-enc" role="tabpanel" aria-labelledby="t-enc">
+        <div class="field">
+          <span class="lbl">اللي عايز تشفره</span>
+          <div class="seg" role="group" aria-label="مصدر المحتوى">
+            <button type="button" id="srcTextBtn" aria-pressed="true">نص</button>
+            <button type="button" id="srcFileBtn" aria-pressed="false">ملف</button>
+          </div>
+        </div>
+        <div class="field" id="srcTextBox">
+          <label for="srcText">النص (مثال جاهز، غيّره زي ما تحب)</label>
+          <textarea class="area txt" id="srcText" rows="4">تقرير مالي سري، الربع الرابع 2026
+إجمالي الإيرادات: 4,820,000 جنيه
+الملف ده مخصص للإدارة العليا فقط.</textarea>
+        </div>
+        <div class="field" id="srcFileBox" hidden>
+          <span class="lbl">ملف (PDF أو صورة أو TXT أو أي نوع، حتى 2 ميجا)</span>
+          <label class="drop" id="drop" for="srcFile">
+            <input type="file" id="srcFile">
+            <strong id="dropMain">اسحب الملف هنا أو اضغط للاختيار</strong>
+            <span class="hint" id="dropSub">الملف بيتقرأ جوه المتصفح ومبيتبعتش لأي سيرفر</span>
+          </label>
+        </div>
+        <div class="field">
+          <label for="passIn">مفتاح AES أو عبارة مرور (اختياري، لو سبته فاضي هيتولد مفتاح عشوائي 256-bit)</label>
+          <div class="row">
+            <input class="input mono grow" id="passIn" type="text" autocomplete="off" placeholder="اكتب عبارة مرور أو سيبها فاضية...">
+            <button class="btn" id="genPass" type="button">توليد مفتاح</button>
+          </div>
+          <span class="hint">لو كتبت عبارة، المفتاح بيتشتق منها بـ PBKDF2-HMAC-SHA256 (100,000 دورة).</span>
+        </div>
+        <div class="field">
+          <span class="lbl">المفتاح العام للمستلم (بيقفل مفتاح AES)</span>
+          <div class="keyline"><span>المفتاح المحلي، البصمة:</span><span class="tag" id="encFp">...</span></div>
+          <details>
+            <summary>استخدام مفتاح عام تاني (PEM)</summary>
+            <div>
+              <textarea class="area pem" id="customPub" rows="5" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
+              <span class="hint">لو كتبت مفتاح هنا هيتستخدم بدل المفتاح المحلي. سيبه فاضي للمفتاح المحلي.</span>
+            </div>
+          </details>
+        </div>
+        <button class="btn enc big" id="encBtn" type="button">تشفير وإنشاء حزمة .sguard</button>
+
+        <div class="out" id="encOut" hidden>
+          <h3>نتيجة التشفير</h3>
+          <dl class="metrics" id="encMetrics"></dl>
+          <div class="bytes">
+            <div><span>أول 24 بايت من الأصل (Plaintext)</span><code id="hexPlain"></code></div>
+            <div><span>أول 24 بايت بعد التشفير (Ciphertext)</span><code class="ct" id="hexCipher"></code></div>
+          </div>
+          <div class="tbl"><table><thead><tr><th>حقل في الحزمة</th><th>الحجم</th><th>القيمة (مختصرة)</th></tr></thead><tbody id="pkgRows"></tbody></table></div>
+          <div class="row">
+            <button class="btn primary" id="toDec" type="button">افتح الحزمة في فك التشفير</button>
+            <button class="btn" id="copyPkg" type="button">نسخ الحزمة JSON</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- DECRYPT -->
+      <div class="pane" id="p-dec" role="tabpanel" aria-labelledby="t-dec" hidden>
+        <div class="field">
+          <label for="pkgIn">الحزمة المشفرة (.sguard بصيغة JSON)</label>
+          <textarea class="area" id="pkgIn" rows="7" spellcheck="false" placeholder="الصق محتوى ملف .sguard هنا، أو شفّر حاجة من تبويب التشفير وهتظهر هنا لوحدها"></textarea>
+          <div class="row">
+            <label class="btn sm" for="pkgFile" style="cursor:pointer">رفع ملف .sguard</label>
+            <input type="file" id="pkgFile" accept=".sguard,.json,text/plain" hidden>
+            <span class="hint" id="pkgInfo"></span>
+          </div>
+        </div>
+        <div class="field">
+          <span class="lbl">المفتاح الخاص المستخدم لفتح مفتاح AES</span>
+          <div class="keyline"><span id="keyUse">المفتاح المحلي، البصمة:</span><span class="tag" id="decFp">...</span></div>
+        </div>
+
+        <div class="banner" id="banner" role="status">حالة السلامة: في انتظار الحزمة...</div>
+
+        <div class="lab">
+          <div>
+            <h3 style="font-size:15px">مختبر التلاعب</h3>
+            <p class="hint">خرّب الحزمة بإيدك وشوف النظام بيكتشف ده إزاي. بعد أي زرار اضغط «فك التشفير».</p>
+          </div>
+          <div class="lab-grid">
+            <button class="btn" type="button" data-tamper="flip"><span>قلب بت في الـ ciphertext</span><small>بصمة الـ ciphertext مش هتطابق</small></button>
+            <button class="btn" type="button" data-tamper="forge"><span>تزوير الـ ciphertext وبصمته</span><small>المهاجم بيحدّث الهاش، بس الأصل هيفضحه</small></button>
+            <button class="btn" type="button" data-tamper="key"><span>مفتاح RSA خاطئ</span><small>مفتاح خاص غريب مش بتاع المستلم</small></button>
+            <button class="btn" type="button" data-tamper="struct"><span>تخريب بنية الحزمة</span><small>حذف حقل iv من الـ JSON</small></button>
+          </div>
+          <div><button class="btn sm" type="button" data-tamper="reset">استرجاع الحزمة الأصلية والمفتاح المحلي</button></div>
+        </div>
+
+        <button class="btn dec big" id="decBtn" type="button">فك التشفير والتحقق من السلامة (SHA-256)</button>
+
+        <div class="out" id="decOut" hidden>
+          <h3>الملف المستعاد: <bdi class="mono" id="decName"></bdi></h3>
+          <div class="preview" id="decPreview"></div>
+          <div class="tbl"><table><tbody id="decRows"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- KEYS -->
+      <div class="pane" id="p-keys" role="tabpanel" aria-labelledby="t-keys" hidden>
+        <div class="row" style="justify-content:space-between">
+          <strong id="keyStatus">حالة زوج المفاتيح: جارٍ التوليد...</strong>
+          <button class="btn danger" id="regenBtn" type="button">توليد مفاتيح RSA-2048 جديدة</button>
+        </div>
+        <div class="keyline"><span>بصمة المفتاح العام (SHA-256):</span><span class="tag" id="fpFull">--</span></div>
+        <div class="field">
+          <label for="pubPem">المفتاح العام (شاركه مع اللي هيبعتلك ملفات)</label>
+          <textarea class="area pem" id="pubPem" rows="6" readonly></textarea>
+          <div><button class="btn sm" id="copyPub" type="button">نسخ المفتاح العام</button></div>
+        </div>
+        <div class="field">
+          <label for="privPem">المفتاح الخاص (سري، ممنوع يتشارك)</label>
+          <textarea class="area pem" id="privPem" rows="6" readonly></textarea>
+          <div class="row">
+            <button class="btn sm" id="showPriv" type="button">إظهار</button>
+            <button class="btn sm" id="copyPriv" type="button">نسخ المفتاح الخاص</button>
+          </div>
+        </div>
+        <details>
+          <summary>استيراد مفتاح خاص من تطبيق بايثون (private_key.pem)</summary>
+          <div>
+            <textarea class="area pem" id="impPriv" rows="5" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+            <div class="row"><button class="btn sm primary" id="impBtn" type="button">استخدام المفتاح ده</button><span class="hint" id="impMsg"></span></div>
+            <span class="hint">بيتقبل صيغة PKCS8 (BEGIN PRIVATE KEY). المفتاح العام بيتحسب منه تلقائياً.</span>
+          </div>
+        </details>
+        <p class="warnbox">المفاتيح محفوظة في ذاكرة الصفحة بس. لو قفلت الصفحة هتتولد مفاتيح جديدة، فانسخ المفتاح الخاص لو عايز تفتح حزم قديمة بعدين.</p>
+      </div>
+    </section>
+
+    <aside class="panel logp" aria-label="سجل العملية">
+      <div class="log-head"><h2 dir="ltr">Live Cryptographic Process Log</h2><button class="btn sm" id="clearLog" type="button">مسح السجل</button></div>
+      <div class="log" id="log" role="log" aria-live="polite"></div>
+    </aside>
+  </main>
+
+  <section class="learn">
+    <h2>إزاي المشروع شغال</h2>
+    <div class="cards">
+      <article class="panel card"><h3><bdi>AES-256-CBC</bdi> تشفير المحتوى</h3><p>الملف نفسه بيتشفر بمفتاح 256-bit وقيمة IV عشوائية 16 بايت، مع حشو PKCS7 لتكملة آخر بلوك. سريع ومناسب لأي حجم.</p></article>
+      <article class="panel card"><h3><bdi>RSA-2048 OAEP</bdi> تبادل المفتاح</h3><p>RSA بيشفر 190 بايت بس (256 ناقص 66 للـ OAEP)، فمينفعش يشفر ملف. بنستخدمه عشان يقفل مفتاح AES بالمفتاح العام، ومحدش يفتحه غير صاحب المفتاح الخاص.</p></article>
+      <article class="panel card"><h3><bdi>SHA-256</bdi> كشف التلاعب</h3><p>بصمتين في الحزمة: واحدة للـ ciphertext وواحدة للملف الأصلي. أي تعديل ولو بت واحد بيغيّر البصمة وفك التشفير بيتوقف.</p></article>
+    </div>
+    <div class="panel aval">
+      <h3>جرّب بنفسك: تغيير حرف واحد بيقلب البصمة كلها</h3>
+      <div class="two">
+        <div class="field"><label for="avA">النص الأول</label><input class="input" id="avA" value="تحويل 1000 جنيه إلى أحمد"></div>
+        <div class="field"><label for="avB">النص التاني</label><input class="input" id="avB" value="تحويل 9000 جنيه إلى أحمد"></div>
+      </div>
+      <div class="hash" id="avHa"></div>
+      <div class="hash" id="avHb"></div>
+      <p class="diff" id="avDiff"></p>
+    </div>
+  </section>
+
+  <section class="docs" id="docs">
+    <h2>دليل المشروع: المفاهيم وكود بايثون</h2>
+    <p class="sub">الكود الأصلي بتاعك (test.py) معروض هنا كامل، وكل جزء فيه مربوط بشرح بالعربي ومقابله في المحاكي.</p>
+    <div class="dtabs" role="tablist">
+      <button type="button" role="tab" id="dt-gloss" aria-selected="true" data-d="gloss">المفاهيم (Concepts)</button>
+      <button type="button" role="tab" id="dt-code" aria-selected="false" data-d="code">كود بايثون (test.py)</button>
+      <button type="button" role="tab" id="dt-map" aria-selected="false" data-d="map">بايثون ↔ JavaScript</button>
+    </div>
+
+    <div class="dpane" id="d-gloss">
+      <div class="gloss" id="gloss"></div>
+      <div class="notes">
+        <h3>ملاحظات أمنية لو عايز تطوّر المشروع</h3>
+        <ul>
+          <li><bdi>AES-CBC</bdi> لوحده مفيهوش Authentication، يعني مش بيمنع التعديل. الأحسن تستخدم <bdi>AES-GCM</bdi> أو تضيف <bdi>HMAC</bdi> (Encrypt-then-MAC).</li>
+          <li>بصمة <bdi>SHA-256</bdi> جوه الحزمة مش <bdi>Digital Signature</bdi>. أي حد معاه المفتاح العام يقدر يعمل حزمة جديدة بالكامل بهاشات سليمة. لإثبات هوية المرسل محتاج توقيع رقمي (<bdi>RSA-PSS</bdi> أو <bdi>Ed25519</bdi>).</li>
+          <li>الكود بيحفظ <bdi>private_key.pem</bdi> بدون كلمة سر (<bdi>NoEncryption</bdi>). في الاستخدام الحقيقي شفّره بكلمة سر أو خزّنه في مكان آمن.</li>
+          <li>الـ <bdi>Salt</bdi> بتاع PBKDF2 مش متخزن في الحزمة. ده مش مشكلة هنا لأن المفتاح الناتج بيتقفل بـ RSA ومش بيتشتق تاني وقت الفك.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="dpane" id="d-code" hidden>
+      <div class="codewrap">
+        <nav class="panel seclist" id="seclist" aria-label="أقسام الكود"></nav>
+        <div class="panel codebox">
+          <div class="explain" id="explain"></div>
+          <div class="codebar"><span dir="ltr" id="rangeInfo"></span><button class="btn sm" id="copyPy" type="button">نسخ كود بايثون كامل</button></div>
+          <div class="code" id="code" tabindex="0" aria-label="كود test.py"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dpane" id="d-map" hidden>
+      <div class="panel tbl"><table>
+        <thead><tr><th>الوظيفة</th><th>بايثون (cryptography)</th><th>المتصفح (WebCrypto)</th></tr></thead>
+        <tbody id="mapRows"></tbody>
+      </table></div>
+      <p class="hint">النتيجة واحدة في الاتنين: نفس الخوارزميات ونفس صيغة الحزمة، عشان كده الحزمة اللي بتتعمل في المحاكي تتفتح في تطبيق بايثون والعكس (بشرط نفس المفتاح الخاص).</p>
+    </div>
+  </section>
+
+  <footer>الحزم اللي بينتجها المحاكي بنفس صيغة تطبيق ShareGuard المكتبي (JSON فيه iv و encrypted_aes_key و ciphertext والبصمتين)، فتقدر تفتح ملفات بعض بنفس المفاتيح.</footer>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script type="text/plain" id="pySrc">import os
+import json
+import base64
+import hashlib
+from tkinter import filedialog, messagebox
+
+import customtkinter as ctk
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from cryptography.hazmat.primitives import padding as sym_padding, hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa, padding as asym_padding
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+DEFAULT_PUBLIC_KEY = "public_key.pem"
+DEFAULT_PRIVATE_KEY = "private_key.pem"
+
+ctk.set_appearance_mode("dark")
+ctk.set_default_color_theme("blue")
+
+
+class ShareGuardApp(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+
+        self.title("ShareGuard — Hybrid File Encryption Suite")
+        self.geometry("920x740")
+        self.minsize(840, 680)
+
+        self.encrypt_file_path = None
+        self.decrypt_file_path = None
+        self.public_key_path = DEFAULT_PUBLIC_KEY
+        self.private_key_path = DEFAULT_PRIVATE_KEY
+
+        self._build_layout()
+        self._ensure_rsa_keys()
+        self._refresh_key_info()
+
+    def _build_layout(self):
+        header = ctk.CTkFrame(self, fg_color="transparent")
+        header.pack(fill="x", padx=24, pady=(18, 10))
+
+        title_col = ctk.CTkFrame(header, fg_color="transparent")
+        title_col.pack(side="left", anchor="w")
+
+        ctk.CTkLabel(
+            title_col,
+            text="ShareGuard",
+            font=ctk.CTkFont(family="Segoe UI", size=24, weight="bold"),
+            text_color="#38bdf8",
+        ).pack(anchor="w")
+
+        ctk.CTkLabel(
+            title_col,
+            text="AES-256-CBC (Encryption)  •  RSA-2048 OAEP (Key Exchange)  •  SHA-256 (Integrity)",
+            font=ctk.CTkFont(size=12),
+            text_color="gray70",
+        ).pack(anchor="w")
+
+        self.theme_switch = ctk.CTkSwitch(
+            header,
+            text="Dark Mode",
+            command=self._toggle_theme,
+            onvalue="dark",
+            offvalue="light",
+        )
+        self.theme_switch.select()
+        self.theme_switch.pack(side="right", anchor="e")
+
+        self.tabview = ctk.CTkTabview(self, corner_radius=12, height=340)
+        self.tabview.pack(fill="x", padx=24, pady=(6, 12))
+
+        self.tab_encrypt = self.tabview.add("Encrypt")
+        self.tab_decrypt = self.tabview.add("Decrypt & Verify")
+        self.tab_keys = self.tabview.add("RSA Keys")
+
+        self._build_encrypt_tab()
+        self._build_decrypt_tab()
+        self._build_keys_tab()
+
+        log_header = ctk.CTkFrame(self, fg_color="transparent")
+        log_header.pack(fill="x", padx=24, pady=(4, 4))
+
+        ctk.CTkLabel(
+            log_header,
+            text="Live Cryptographic Process Log",
+            font=ctk.CTkFont(size=13, weight="bold"),
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            log_header,
+            text="Clear Log",
+            width=90,
+            height=26,
+            fg_color="gray30",
+            hover_color="gray40",
+            command=self.clear_log,
+        ).pack(side="right")
+
+        self.log_box = ctk.CTkTextbox(
+            self,
+            font=ctk.CTkFont(family="Consolas", size=12),
+            corner_radius=10,
+            activate_scrollbars=True,
+        )
+        self.log_box.pack(fill="both", expand=True, padx=24, pady=(0, 20))
+        self.log_box.configure(state="disabled")
+
+        self.log_box.tag_config("step", foreground="#38bdf8")
+        self.log_box.tag_config("success", foreground="#4ade80")
+        self.log_box.tag_config("error", foreground="#f87171")
+        self.log_box.tag_config("warn", foreground="#fbbf24")
+        self.log_box.tag_config("info", foreground="#cbd5e1")
+
+    def _build_encrypt_tab(self):
+        tab = self.tab_encrypt
+
+        ctk.CTkLabel(
+            tab, text="Target File (PDF, Image, TXT, or Any File):", font=ctk.CTkFont(weight="bold")
+        ).pack(anchor="w", padx=12, pady=(8, 4))
+
+        file_row = ctk.CTkFrame(tab, fg_color="transparent")
+        file_row.pack(fill="x", padx=12, pady=(0, 10))
+
+        self.enc_file_entry = ctk.CTkEntry(
+            file_row, placeholder_text="No file selected...", state="readonly"
+        )
+        self.enc_file_entry.pack(side="left", fill="x", expand=True, padx=(0, 10))
+
+        ctk.CTkButton(
+            file_row, text="Browse File", width=130, command=self.select_encrypt_file
+        ).pack(side="right")
+
+        ctk.CTkLabel(
+            tab,
+            text="AES Encryption Key / Passphrase (Optional — auto-generated if empty):",
+            font=ctk.CTkFont(weight="bold"),
+        ).pack(anchor="w", padx=12, pady=(4, 4))
+
+        key_row = ctk.CTkFrame(tab, fg_color="transparent")
+        key_row.pack(fill="x", padx=12, pady=(0, 10))
+
+        self.aes_key_entry = ctk.CTkEntry(
+            key_row,
+            placeholder_text="Enter custom key or leave empty for secure random 256-bit key...",
+            font=ctk.CTkFont(family="Consolas", size=12),
+        )
+        self.aes_key_entry.pack(side="left", fill="x", expand=True, padx=(0, 10))
+
+        ctk.CTkButton(
+            key_row,
+            text="Generate Key",
+            width=130,
+            fg_color="gray30",
+            hover_color="gray40",
+            command=self.generate_random_passphrase,
+        ).pack(side="right")
+
+        ctk.CTkLabel(
+            tab,
+            text="RSA Public Key (Used to lock the AES key securely):",
+            font=ctk.CTkFont(weight="bold"),
+        ).pack(anchor="w", padx=12, pady=(4, 4))
+
+        pub_row = ctk.CTkFrame(tab, fg_color="transparent")
+        pub_row.pack(fill="x", padx=12, pady=(0, 16))
+
+        self.pub_key_entry = ctk.CTkEntry(pub_row)
+        self.pub_key_entry.insert(0, self.public_key_path)
+        self.pub_key_entry.configure(state="readonly")
+        self.pub_key_entry.pack(side="left", fill="x", expand=True, padx=(0, 10))
+
+        ctk.CTkButton(
+            pub_row,
+            text="Select Public Key",
+            width=130,
+            fg_color="gray30",
+            hover_color="gray40",
+            command=self.select_public_key,
+        ).pack(side="right")
+
+        ctk.CTkButton(
+            tab,
+            text="Encrypt File & Generate .sguard Package",
+            height=42,
+            font=ctk.CTkFont(size=14, weight="bold"),
+            fg_color="#059669",
+            hover_color="#047857",
+            command=self.encrypt_file,
+        ).pack(fill="x", padx=12, pady=(4, 8))
+
+    def _build_decrypt_tab(self):
+        tab = self.tab_decrypt
+
+        ctk.CTkLabel(
+            tab, text="Encrypted Package (.sguard):", font=ctk.CTkFont(weight="bold")
+        ).pack(anchor="w", padx=12, pady=(8, 4))
+
+        file_row = ctk.CTkFrame(tab, fg_color="transparent")
+        file_row.pack(fill="x", padx=12, pady=(0, 10))
+
+        self.dec_file_entry = ctk.CTkEntry(
+            file_row, placeholder_text="Select a .sguard file...", state="readonly"
+        )
+        self.dec_file_entry.pack(side="left", fill="x", expand=True, padx=(0, 10))
+
+        ctk.CTkButton(
+            file_row, text="Browse .sguard", width=130, command=self.select_decrypt_file
+        ).pack(side="right")
+
+        ctk.CTkLabel(
+            tab,
+            text="RSA Private Key (Required to unlock the encrypted AES key):",
+            font=ctk.CTkFont(weight="bold"),
+        ).pack(anchor="w", padx=12, pady=(4, 4))
+
+        priv_row = ctk.CTkFrame(tab, fg_color="transparent")
+        priv_row.pack(fill="x", padx=12, pady=(0, 14))
+
+        self.priv_key_entry = ctk.CTkEntry(priv_row)
+        self.priv_key_entry.insert(0, self.private_key_path)
+        self.priv_key_entry.configure(state="readonly")
+        self.priv_key_entry.pack(side="left", fill="x", expand=True, padx=(0, 10))
+
+        ctk.CTkButton(
+            priv_row,
+            text="Select Private Key",
+            width=130,
+            fg_color="gray30",
+            hover_color="gray40",
+            command=self.select_private_key,
+        ).pack(side="right")
+
+        self.integrity_banner = ctk.CTkFrame(tab, corner_radius=8, fg_color="gray20")
+        self.integrity_banner.pack(fill="x", padx=12, pady=(4, 16))
+
+        self.integrity_label = ctk.CTkLabel(
+            self.integrity_banner,
+            text="Integrity Status: Waiting for file verification...",
+            font=ctk.CTkFont(size=13, weight="bold"),
+            text_color="gray75",
+        )
+        self.integrity_label.pack(pady=10)
+
+        ctk.CTkButton(
+            tab,
+            text="Decrypt & Verify Integrity (SHA-256)",
+            height=42,
+            font=ctk.CTkFont(size=14, weight="bold"),
+            fg_color="#d97706",
+            hover_color="#b45309",
+            command=self.decrypt_file,
+        ).pack(fill="x", padx=12, pady=(4, 8))
+
+    def _build_keys_tab(self):
+        tab = self.tab_keys
+
+        top_bar = ctk.CTkFrame(tab, fg_color="transparent")
+        top_bar.pack(fill="x", padx=12, pady=(8, 8))
+
+        self.key_status_label = ctk.CTkLabel(
+            top_bar,
+            text="RSA-2048 Key Pair Status: Checking...",
+            font=ctk.CTkFont(size=13, weight="bold"),
+        )
+        self.key_status_label.pack(side="left")
+
+        ctk.CTkButton(
+            top_bar,
+            text="Regenerate RSA-2048 Keys",
+            fg_color="#dc2626",
+            hover_color="#b91c1c",
+            width=190,
+            command=self.regenerate_rsa_keys,
+        ).pack(side="right")
+
+        self.fingerprint_label = ctk.CTkLabel(
+            tab,
+            text="Public Key Fingerprint (SHA-256): --",
+            font=ctk.CTkFont(family="Consolas", size=11),
+            text_color="#38bdf8",
+        )
+        self.fingerprint_label.pack(anchor="w", padx=12, pady=(0, 8))
+
+        ctk.CTkLabel(
+            tab,
+            text="Local Public Key Preview (Share public_key.pem with senders):",
+            font=ctk.CTkFont(size=12, weight="bold"),
+        ).pack(anchor="w", padx=12, pady=(2, 4))
+
+        self.pub_preview_box = ctk.CTkTextbox(
+            tab, height=150, font=ctk.CTkFont(family="Consolas", size=11)
+        )
+        self.pub_preview_box.pack(fill="both", expand=True, padx=12, pady=(0, 8))
+        self.pub_preview_box.configure(state="disabled")
+
+    def _toggle_theme(self):
+        mode = self.theme_switch.get()
+        ctk.set_appearance_mode(mode)
+        self.theme_switch.configure(text="Dark Mode" if mode == "dark" else "Light Mode")
+
+    def _set_readonly_entry(self, entry, text):
+        entry.configure(state="normal")
+        entry.delete(0, "end")
+        entry.insert(0, text)
+        entry.configure(state="readonly")
+
+    def _set_integrity_status(self, text, bg_color, text_color="white"):
+        self.integrity_banner.configure(fg_color=bg_color)
+        self.integrity_label.configure(text=text, text_color=text_color)
+
+    def log(self, message, tag="info"):
+        self.log_box.configure(state="normal")
+        self.log_box.insert("end", message + "\n", tag)
+        self.log_box.see("end")
+        self.log_box.configure(state="disabled")
+        self.update_idletasks()
+
+    def clear_log(self):
+        self.log_box.configure(state="normal")
+        self.log_box.delete("1.0", "end")
+        self.log_box.configure(state="disabled")
+
+    def select_encrypt_file(self):
+        path = filedialog.askopenfilename(
+            title="Select a file to encrypt",
+            filetypes=[
+                ("Supported Files", "*.pdf *.png *.jpg *.jpeg *.txt"),
+                ("All Files", "*.*"),
+            ],
+        )
+        if path:
+            self.encrypt_file_path = path
+            self._set_readonly_entry(self.enc_file_entry, path)
+            self.log(f"[FILE] Selected for encryption: {os.path.basename(path)}", "info")
+
+    def select_decrypt_file(self):
+        path = filedialog.askopenfilename(
+            title="Select an encrypted .sguard file",
+            filetypes=[("ShareGuard Files", "*.sguard"), ("All Files", "*.*")],
+        )
+        if path:
+            self.decrypt_file_path = path
+            self._set_readonly_entry(self.dec_file_entry, path)
+            self._set_integrity_status(
+                "Integrity Status: Ready to verify & decrypt", "gray20", "gray75"
+            )
+            self.log(f"[FILE] Selected for decryption: {os.path.basename(path)}", "info")
+
+    def select_public_key(self):
+        path = filedialog.askopenfilename(
+            title="Select Recipient RSA Public Key (.pem)",
+            filetypes=[("PEM Key Files", "*.pem"), ("All Files", "*.*")],
+        )
+        if path:
+            self.public_key_path = path
+            self._set_readonly_entry(self.pub_key_entry, path)
+            self.log(f"[RSA] Active Public Key set to: {path}", "step")
+
+    def select_private_key(self):
+        path = filedialog.askopenfilename(
+            title="Select RSA Private Key (.pem)",
+            filetypes=[("PEM Key Files", "*.pem"), ("All Files", "*.*")],
+        )
+        if path:
+            self.private_key_path = path
+            self._set_readonly_entry(self.priv_key_entry, path)
+            self.log(f"[RSA] Active Private Key set to: {path}", "step")
+
+    def generate_random_passphrase(self):
+        random_key = base64.urlsafe_b64encode(os.urandom(24)).decode("utf-8")
+        self.aes_key_entry.delete(0, "end")
+        self.aes_key_entry.insert(0, random_key)
+
+    def _ensure_rsa_keys(self):
+        if not (os.path.exists(DEFAULT_PUBLIC_KEY) and os.path.exists(DEFAULT_PRIVATE_KEY)):
+            self._create_rsa_keypair()
+            self.log(
+                "[INIT] Generated default RSA-2048 key pair (public_key.pem & private_key.pem).",
+                "step",
+            )
+        else:
+            self.log("[INIT] Loaded existing RSA-2048 key pair successfully.", "info")
+
+    def _create_rsa_keypair(self):
+        private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        public_key = private_key.public_key()
+
+        with open(DEFAULT_PRIVATE_KEY, "wb") as f:
+            f.write(
+                private_key.private_bytes(
+                    encoding=serialization.Encoding.PEM,
+                    format=serialization.PrivateFormat.PKCS8,
+                    encryption_algorithm=serialization.NoEncryption(),
+                )
+            )
+
+        with open(DEFAULT_PUBLIC_KEY, "wb") as f:
+            f.write(
+                public_key.public_bytes(
+                    encoding=serialization.Encoding.PEM,
+                    format=serialization.PublicFormat.SubjectPublicKeyInfo,
+                )
+            )
+
+    def _refresh_key_info(self):
+        if os.path.exists(DEFAULT_PUBLIC_KEY) and os.path.exists(DEFAULT_PRIVATE_KEY):
+            with open(DEFAULT_PUBLIC_KEY, "rb") as f:
+                pub_bytes = f.read()
+            fp = hashlib.sha256(pub_bytes).hexdigest().upper()
+            formatted_fp = ":".join(fp[i : i + 4] for i in range(0, 32, 4))
+
+            self.key_status_label.configure(
+                text="RSA-2048 Key Pair Status: Active (Local)", text_color="#4ade80"
+            )
+            self.fingerprint_label.configure(
+                text=f"Public Key Fingerprint (SHA-256): {formatted_fp}..."
+            )
+
+            self.pub_preview_box.configure(state="normal")
+            self.pub_preview_box.delete("1.0", "end")
+            self.pub_preview_box.insert("1.0", pub_bytes.decode("utf-8"))
+            self.pub_preview_box.configure(state="disabled")
+        else:
+            self.key_status_label.configure(
+                text="RSA-2048 Key Pair Status: Missing", text_color="#f87171"
+            )
+
+    def regenerate_rsa_keys(self):
+        confirm = messagebox.askyesno(
+            "Regenerate RSA Keys",
+            "Generating a new RSA-2048 key pair will overwrite local keys.\n"
+            "Files encrypted with the old public key will no longer decrypt.\n\nContinue?",
+        )
+        if confirm:
+            self._create_rsa_keypair()
+            self.public_key_path = DEFAULT_PUBLIC_KEY
+            self.private_key_path = DEFAULT_PRIVATE_KEY
+            self._set_readonly_entry(self.pub_key_entry, DEFAULT_PUBLIC_KEY)
+            self._set_readonly_entry(self.priv_key_entry, DEFAULT_PRIVATE_KEY)
+            self._refresh_key_info()
+            self.log("[RSA] Regenerated RSA-2048 key pair successfully.", "success")
+
+    def encrypt_file(self):
+        if not self.encrypt_file_path or not os.path.exists(self.encrypt_file_path):
+            messagebox.showwarning("No File Selected", "Please select a file to encrypt.")
+            return
+
+        if not os.path.exists(self.public_key_path):
+            messagebox.showerror("Missing Key", f"Public key not found:\n{self.public_key_path}")
+            return
+
+        self.clear_log()
+        self.log("========== STARTING HYBRID ENCRYPTION ==========", "step")
+
+        try:
+            with open(self.encrypt_file_path, "rb") as f:
+                plaintext = f.read()
+
+            original_sha256 = hashlib.sha256(plaintext).hexdigest()
+            self.log(f"[Step 1] Read file ({len(plaintext):,} bytes).", "step")
+            self.log(f"         Original SHA-256:   {original_sha256}", "info")
+
+            user_passphrase = self.aes_key_entry.get().strip()
+            iv = os.urandom(16)
+
+            if user_passphrase:
+                salt = os.urandom(16)
+                kdf = PBKDF2HMAC(
+                    algorithm=hashes.SHA256(),
+                    length=32,
+                    salt=salt,
+                    iterations=100_000,
+                )
+                aes_key = kdf.derive(user_passphrase.encode("utf-8"))
+                self.log(
+                    "[Step 2] Derived 256-bit AES key from passphrase (PBKDF2-HMAC-SHA256).",
+                    "step",
+                )
+            else:
+                aes_key = os.urandom(32)
+                self.log("[Step 2] Generated random 256-bit AES session key.", "step")
+
+            self.log(f"         AES Key (Preview):  {aes_key.hex()[:24]}...", "info")
+            self.log(f"         Random IV (Hex):    {iv.hex()}", "info")
+
+            padder = sym_padding.PKCS7(128).padder()
+            padded_data = padder.update(plaintext) + padder.finalize()
+
+            cipher = Cipher(algorithms.AES(aes_key), modes.CBC(iv))
+            encryptor = cipher.encryptor()
+            ciphertext = encryptor.update(padded_data) + encryptor.finalize()
+            ciphertext_sha256 = hashlib.sha256(ciphertext).hexdigest()
+
+            self.log(
+                f"[Step 3] Encrypted payload using AES-256-CBC ({len(ciphertext):,} bytes).",
+                "step",
+            )
+            self.log(f"         Ciphertext Preview: {ciphertext.hex()[:32]}...", "info")
+
+            with open(self.public_key_path, "rb") as f:
+                public_key = serialization.load_pem_public_key(f.read())
+
+            encrypted_aes_key = public_key.encrypt(
+                aes_key,
+                asym_padding.OAEP(
+                    mgf=asym_padding.MGF1(algorithm=hashes.SHA256()),
+                    algorithm=hashes.SHA256(),
+                    label=None,
+                ),
+            )
+            self.log(
+                f"[Step 4] Locked 32-byte AES key with RSA-2048 Public Key ({os.path.basename(self.public_key_path)}).",
+                "step",
+            )
+            self.log(
+                f"         Encrypted AES Key:  {encrypted_aes_key.hex()[:32]}...",
+                "info",
+            )
+
+            package = {
+                "original_filename": os.path.basename(self.encrypt_file_path),
+                "iv": base64.b64encode(iv).decode("utf-8"),
+                "encrypted_aes_key": base64.b64encode(encrypted_aes_key).decode("utf-8"),
+                "original_sha256": original_sha256,
+                "ciphertext_sha256": ciphertext_sha256,
+                "ciphertext": base64.b64encode(ciphertext).decode("utf-8"),
+            }
+
+            output_path = self.encrypt_file_path + ".sguard"
+            with open(output_path, "w", encoding="utf-8") as f:
+                json.dump(package, f, indent=2)
+
+            self.log(f"[Step 5] Saved encrypted container: {output_path}", "success")
+            self.log("========== ENCRYPTION COMPLETED SUCCESSFULLY ==========", "success")
+            messagebox.showinfo(
+                "Encryption Complete",
+                f"File encrypted successfully!\nOutput: {os.path.basename(output_path)}",
+            )
+
+        except Exception as e:
+            self.log(f"[ERROR] Encryption failed: {str(e)}", "error")
+            messagebox.showerror("Encryption Error", str(e))
+
+    def decrypt_file(self):
+        if not self.decrypt_file_path or not os.path.exists(self.decrypt_file_path):
+            messagebox.showwarning("No File Selected", "Please select a .sguard file to decrypt.")
+            return
+
+        if not os.path.exists(self.private_key_path):
+            messagebox.showerror("Missing Key", f"Private key not found:\n{self.private_key_path}")
+            return
+
+        self.clear_log()
+        self.log("========== STARTING DECRYPTION & INTEGRITY CHECK ==========", "step")
+
+        try:
+            try:
+                with open(self.decrypt_file_path, "r", encoding="utf-8") as f:
+                    package = json.load(f)
+                iv = base64.b64decode(package["iv"])
+                encrypted_aes_key = base64.b64decode(package["encrypted_aes_key"])
+                ciphertext = base64.b64decode(package["ciphertext"])
+                stored_orig_hash = package["original_sha256"]
+                stored_ct_hash = package["ciphertext_sha256"]
+                original_name = package["original_filename"]
+            except Exception:
+                self._set_integrity_status(
+                    "TAMPERING DETECTED — Corrupted package structure!", "#991b1b"
+                )
+                self.log("[ALERT] Package structure is corrupted or tampered!", "error")
+                messagebox.showerror(
+                    "Security Alert",
+                    "Tampering Detected! The .sguard file structure is corrupted or altered.",
+                )
+                return
+
+            self.log(f"[Step 1] Loaded container for original file: {original_name}", "step")
+
+            current_ct_hash = hashlib.sha256(ciphertext).hexdigest()
+            self.log("[Step 2] Verifying ciphertext integrity (SHA-256):", "step")
+            self.log(f"         Expected Hash: {stored_ct_hash}", "info")
+            self.log(f"         Actual Hash:   {current_ct_hash}", "info")
+
+            if current_ct_hash != stored_ct_hash:
+                self._set_integrity_status(
+                    "TAMPERING DETECTED — Ciphertext SHA-256 mismatch!", "#991b1b"
+                )
+                self.log(
+                    "[ALERT] Hash mismatch! File was modified after encryption. Aborting.",
+                    "error",
+                )
+                messagebox.showerror(
+                    "Security Alert — Tampering Detected",
+                    "This file was modified after encryption!\nSHA-256 checksum mismatch. Decryption aborted.",
+                )
+                return
+
+            with open(self.private_key_path, "rb") as f:
+                private_key = serialization.load_pem_private_key(f.read(), password=None)
+
+            try:
+                aes_key = private_key.decrypt(
+                    encrypted_aes_key,
+                    asym_padding.OAEP(
+                        mgf=asym_padding.MGF1(algorithm=hashes.SHA256()),
+                        algorithm=hashes.SHA256(),
+                        label=None,
+                    ),
+                )
+            except Exception:
+                self._set_integrity_status(
+                    "DECRYPTION FAILED — RSA Private Key mismatch!", "#9a3412"
+                )
+                self.log(
+                    "[ERROR] Could not unlock AES key. Wrong RSA Private Key or modified key block.",
+                    "error",
+                )
+                messagebox.showerror(
+                    "RSA Key Mismatch",
+                    "Failed to decrypt the AES key using the selected RSA Private Key.",
+                )
+                return
+
+            self.log("[Step 3] Unlocked 256-bit AES key using RSA-2048 Private Key.", "step")
+
+            cipher = Cipher(algorithms.AES(aes_key), modes.CBC(iv))
+            decryptor = cipher.decryptor()
+            padded_plaintext = decryptor.update(ciphertext) + decryptor.finalize()
+
+            unpadder = sym_padding.PKCS7(128).unpadder()
+            plaintext = unpadder.update(padded_plaintext) + unpadder.finalize()
+            self.log("[Step 4] Decrypted payload using AES-256-CBC.", "step")
+
+            decrypted_sha256 = hashlib.sha256(plaintext).hexdigest()
+            self.log("[Step 5] Verifying restored file SHA-256:", "step")
+            self.log(f"         Original SHA-256:  {stored_orig_hash}", "info")
+            self.log(f"         Restored SHA-256:  {decrypted_sha256}", "info")
+
+            if decrypted_sha256 != stored_orig_hash:
+                self._set_integrity_status(
+                    "TAMPERING DETECTED — Restored file hash mismatch!", "#991b1b"
+                )
+                self.log("[ALERT] Restored file hash does not match original!", "error")
+                messagebox.showerror(
+                    "Integrity Failure",
+                    "Restored file hash does not match the original SHA-256 digest.",
+                )
+                return
+
+            self._set_integrity_status(
+                "INTEGRITY VERIFIED (100%) — File is authentic and unmodified", "#065f46"
+            )
+            self.log("[VERIFIED] Integrity verified 100%.", "success")
+
+            save_path = filedialog.asksaveasfilename(
+                title="Save Restored File",
+                initialfile=f"restored_{original_name}",
+            )
+            if save_path:
+                with open(save_path, "wb") as f:
+                    f.write(plaintext)
+                self.log(f"[DONE] Saved restored file to: {save_path}", "success")
+                messagebox.showinfo(
+                    "Decryption Successful",
+                    "File decrypted and verified with 100% integrity!",
+                )
+
+        except Exception as e:
+            self._set_integrity_status("DECRYPTION ERROR — File may be tampered", "#991b1b")
+            self.log(f"[ERROR] Decryption failed: {str(e)}", "error")
+            messagebox.showerror("Decryption Error", str(e))
+
+
+if __name__ == "__main__":
+    app = ShareGuardApp()
+    app.mainloop()</script>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
+  const te = new TextEncoder();
+  const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  const b64 = b => { const u = new Uint8Array(b); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  const unb64 = s => { if (typeof s !== 'string') throw new Error('not string'); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+  const sha256 = async b => hex(await crypto.subtle.digest('SHA-256', b));
+  const pem = (label, buf) => `-----BEGIN ${label}-----\n${b64(buf).match(/.{1,64}/g).join('\n')}\n-----END ${label}-----\n`;
+  const unpem = t => unb64(t.replace(/-----[^-]+-----/g, '').replace(/\s+/g, ''));
+  const RSA = { name: 'RSA-OAEP', hash: 'SHA-256' };
+  const fmtN = n => n.toLocaleString('en-US');
+  const bytesHex = (u, n) => [...u.slice(0, n)].map(x => x.toString(16).padStart(2, '0')).join(' ') + (u.length > n ? ' ...' : '');
+
+  const S = { pair: null, ready: null, keyMode: 'local', stranger: null, origPkg: null, busy: false, srcMode: 'text', file: null, lastPkg: '' };
+
+  /* ---------- UI helpers ---------- */
+  let toastT;
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+  async function copy(text, btn) {
+    const old = btn.textContent;
+    const done = () => { btn.textContent = 'تم النسخ'; setTimeout(() => btn.textContent = old, 1500); };
+    try { await navigator.clipboard.writeText(text); done(); return; } catch (e) {}
+    try {
+      const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove();
+      if (ok) { done(); return; }
+    } catch (e) {}
+    toast('حدد النص وانسخه يدوياً');
+  }
+  const logEl = $('#log');
+  function log(msg, tag = 'info') { const d = document.createElement('div'); d.className = tag; d.textContent = msg; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight; }
+  function clearLog() { logEl.textContent = ''; }
+  function setBusy(b) { S.busy = b; $('#encBtn').disabled = b; $('#decBtn').disabled = b; }
+
+  /* ---------- pipeline ---------- */
+  const PIPES = {
+    enc: { title: 'مسار التشفير', nodes: [['الملف الأصلي', 'قراءة البايتات'], ['SHA-256', 'بصمة الأصل'], ['AES-256-CBC', 'تشفير المحتوى'], ['RSA-2048 OAEP', 'قفل مفتاح AES'], ['حزمة .sguard', 'JSON جاهز للإرسال']] },
+    dec: { title: 'مسار فك التشفير والتحقق', nodes: [['فتح الحزمة', 'قراءة الحقول'], ['SHA-256', 'فحص الـ ciphertext'], ['RSA-2048 OAEP', 'فك مفتاح AES'], ['AES-256-CBC', 'فك التشفير'], ['SHA-256', 'مطابقة الأصل']] }
+  };
+  const ST = { idle: '', active: 'شغال', done: 'تم', fail: 'فشل' };
+  let pipeMode = 'enc';
+  function buildPipe(mode) {
+    pipeMode = mode; $('#pipeTitle').textContent = PIPES[mode].title;
+    $('#pipe').innerHTML = PIPES[mode].nodes.map((n, i) => `<li class="node" data-i="${i}"><span class="n">${i + 1}</span><b><bdi>${n[0]}</bdi></b><small>${n[1]}</small><span class="st"></span></li>`).join('');
+  }
+  function node(i, st) { const el = $(`#pipe .node[data-i="${i}"]`); if (!el) return; el.className = 'node ' + (st === 'idle' ? '' : st); el.querySelector('.st').textContent = ST[st]; }
+  function stage(i) { for (let k = 0; k < 5; k++) node(k, k < i ? 'done' : k === i ? 'active' : 'idle'); }
+  function allDone() { for (let k = 0; k < 5; k++) node(k, 'done'); }
+
+  /* ---------- keys ---------- */
+  async function makePair() {
+    const kp = await crypto.subtle.generateKey({ ...RSA, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, true, ['encrypt', 'decrypt']);
+    return { pub: kp.publicKey, priv: kp.privateKey, pubPem: pem('PUBLIC KEY', await crypto.subtle.exportKey('spki', kp.publicKey)), privPem: pem('PRIVATE KEY', await crypto.subtle.exportKey('pkcs8', kp.privateKey)) };
+  }
+  async function pairFromPrivate(text) {
+    const der = unpem(text);
+    const priv = await crypto.subtle.importKey('pkcs8', der, RSA, true, ['decrypt']);
+    const j = await crypto.subtle.exportKey('jwk', priv);
+    const pub = await crypto.subtle.importKey('jwk', { kty: j.kty, n: j.n, e: j.e, alg: j.alg, ext: true, key_ops: ['encrypt'] }, RSA, true, ['encrypt']);
+    return { pub, priv, pubPem: pem('PUBLIC KEY', await crypto.subtle.exportKey('spki', pub)), privPem: pem('PRIVATE KEY', der) };
+  }
+  async function fingerprint(p) { const h = (await sha256(te.encode(p))).toUpperCase(); return h.slice(0, 32).match(/.{4}/g).join(':') + '...'; }
+  async function installPair(pair) {
+    S.pair = pair; S.fp = await fingerprint(pair.pubPem);
+    $('#pubPem').value = pair.pubPem; $('#privPem').value = maskPriv ? '••••••••  المفتاح الخاص مخفي، اضغط «إظهار»' : pair.privPem;
+    $('#fpFull').textContent = S.fp; $('#encFp').textContent = S.fp; $('#decFp').textContent = S.fp;
+    const st = $('#keyStatus'); st.textContent = 'حالة زوج المفاتيح RSA-2048: نشط (محلي)'; st.style.color = 'var(--ok)';
+  }
+  let maskPriv = true;
+
+  /* ---------- tabs ---------- */
+  function showTab(id) {
+    ['enc', 'dec', 'keys'].forEach(k => {
+      $('#t-' + k).setAttribute('aria-selected', String(k === id));
+      $('#p-' + k).hidden = k !== id;
+    });
+    if (id === 'enc' && pipeMode !== 'enc') buildPipe('enc');
+    if (id === 'dec' && pipeMode !== 'dec') buildPipe('dec');
+  }
+  ['enc', 'dec', 'keys'].forEach(k => $('#t-' + k).addEventListener('click', () => showTab(k)));
+
+  /* ---------- source selection ---------- */
+  function setSrc(m) {
+    S.srcMode = m;
+    $('#srcTextBtn').setAttribute('aria-pressed', String(m === 'text')); $('#srcFileBtn').setAttribute('aria-pressed', String(m === 'file'));
+    $('#srcTextBox').hidden = m !== 'text'; $('#srcFileBox').hidden = m !== 'file';
+  }
+  $('#srcTextBtn').onclick = () => setSrc('text'); $('#srcFileBtn').onclick = () => setSrc('file');
+  const MAX = 2 * 1024 * 1024;
+  function takeFile(f) {
+    if (!f) return;
+    if (f.size > MAX) { toast('الملف أكبر من 2 ميجا، اختار ملف أصغر'); return; }
+    S.file = f; $('#dropMain').textContent = f.name; $('#dropSub').textContent = fmtN(f.size) + ' بايت';
+    log(`[FILE] Selected for encryption: ${f.name}`, 'info');
+  }
+  $('#srcFile').onchange = e => takeFile(e.target.files[0]);
+  const drop = $('#drop');
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => takeFile(e.dataTransfer.files[0]));
+  $('#genPass').onclick = () => { $('#passIn').value = b64(crypto.getRandomValues(new Uint8Array(24))).replace(/\+/g, '-').replace(/\//g, '_'); };
+
+  /* ---------- encrypt ---------- */
+  async function doEncrypt(auto) {
+    if (S.busy) return;
+    let plain, name;
+    if (S.srcMode === 'text') {
+      const t = $('#srcText').value; if (!t) { toast('اكتب نص الأول'); return; }
+      plain = te.encode(t); name = 'message.txt';
+    } else {
+      if (!S.file) { toast('اختار ملف الأول'); return; }
+      plain = new Uint8Array(await S.file.arrayBuffer()); name = S.file.name;
+    }
+    setBusy(true); clearLog(); buildPipe('enc'); stage(0); $('#encOut').hidden = true;
+    log(auto ? '========== DEMO RUN: STARTING HYBRID ENCRYPTION ==========' : '========== STARTING HYBRID ENCRYPTION ==========', 'step');
+    try {
+      await S.ready;
+      const customPem = $('#customPub').value.trim();
+      let pubKey, pubLabel;
+      if (customPem) {
+        try { pubKey = await crypto.subtle.importKey('spki', unpem(customPem), RSA, false, ['encrypt']); pubLabel = 'custom public key'; }
+        catch (e) { throw new Error('المفتاح العام المكتوب مش صالح (لازم PEM بصيغة SPKI).'); }
+      } else { pubKey = S.pair.pub; pubLabel = 'public_key.pem'; }
+
+      const osha = await sha256(plain);
+      log(`[Step 1] Read file (${fmtN(plain.length)} bytes).`, 'step');
+      log(`         Original SHA-256:   ${osha}`, 'info');
+      await wait(260); stage(2);
+
+      const iv = crypto.getRandomValues(new Uint8Array(16));
+      const pass = $('#passIn').value.trim();
+      let aes;
+      if (pass) {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveBits']);
+        aes = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 100000 }, base, 256));
+        log('[Step 2] Derived 256-bit AES key from passphrase (PBKDF2-HMAC-SHA256).', 'step');
+      } else {
+        aes = crypto.getRandomValues(new Uint8Array(32));
+        log('[Step 2] Generated random 256-bit AES session key.', 'step');
+      }
+      log(`         AES Key (Preview):  ${hex(aes).slice(0, 24)}...`, 'info');
+      log(`         Random IV (Hex):    ${hex(iv)}`, 'info');
+      await wait(260);
+
+      const aesKey = await crypto.subtle.importKey('raw', aes, 'AES-CBC', false, ['encrypt']);
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, aesKey, plain));
+      const csha = await sha256(ct);
+      log(`[Step 3] Encrypted payload using AES-256-CBC (${fmtN(ct.length)} bytes).`, 'step');
+      log(`         Ciphertext Preview: ${hex(ct).slice(0, 32)}...`, 'info');
+      await wait(260); stage(3);
+
+      const eak = new Uint8Array(await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, pubKey, aes));
+      log(`[Step 4] Locked 32-byte AES key with RSA-2048 Public Key (${pubLabel}).`, 'step');
+      log(`         Encrypted AES Key:  ${hex(eak).slice(0, 32)}...`, 'info');
+      await wait(260); stage(4);
+
+      const pkg = { original_filename: name, iv: b64(iv), encrypted_aes_key: b64(eak), original_sha256: osha, ciphertext_sha256: csha, ciphertext: b64(ct) };
+      const text = JSON.stringify(pkg, null, 2);
+      S.lastPkg = text;
+      await wait(200);
+      log(`[Step 5] Saved encrypted container: ${name}.sguard (${fmtN(text.length)} chars)`, 'success');
+      log('========== ENCRYPTION COMPLETED SUCCESSFULLY ==========', 'success');
+      allDone();
+
+      $('#encMetrics').innerHTML = [['حجم الأصل', plain.length + ' B'], ['بعد التشفير', ct.length + ' B'], ['قفل المفتاح RSA', eak.length + ' B'], ['حجم الحزمة', fmtN(text.length) + ' B']].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+      $('#hexPlain').textContent = bytesHex(plain, 24); $('#hexCipher').textContent = bytesHex(ct, 24);
+      const cut = (s, n) => s.length > n ? s.slice(0, n) + '...' : s;
+      $('#pkgRows').innerHTML = [['original_filename', '-', name], ['iv', '16 B', cut(pkg.iv, 40)], ['encrypted_aes_key', eak.length + ' B', cut(pkg.encrypted_aes_key, 40)], ['original_sha256', '32 B', cut(osha, 40)], ['ciphertext_sha256', '32 B', cut(csha, 40)], ['ciphertext', ct.length + ' B', cut(pkg.ciphertext, 40)]]
+        .map(r => `<tr><td class="m">${r[0]}</td><td>${r[1]}</td><td class="m"></td></tr>`).join('');
+      [...$('#pkgRows').rows].forEach((tr, i) => tr.cells[2].textContent = [name, cut(pkg.iv, 40), cut(pkg.encrypted_aes_key, 40), cut(osha, 40), cut(csha, 40), cut(pkg.ciphertext, 40)][i]);
+      $('#encOut').hidden = false;
+      loadPkg(text);
+    } catch (e) {
+      log(`[ERROR] Encryption failed: ${e.message}`, 'error'); node(pipeMode === 'enc' ? 2 : 0, 'fail'); toast(e.message);
+    } finally { setBusy(false); }
+  }
+  $('#encBtn').onclick = () => doEncrypt(false);
+  $('#copyPkg').onclick = e => copy(S.lastPkg, e.currentTarget);
+  $('#toDec').onclick = () => { loadPkg(S.lastPkg); showTab('dec'); };
+
+  /* ---------- decrypt ---------- */
+  function banner(kind, text) { const b = $('#banner'); b.className = 'banner ' + kind; b.textContent = text; }
+  function loadPkg(text) { $('#pkgIn').value = text; S.origPkg = null; S.keyMode = 'local'; updKeyUse(); banner('ready', 'حالة السلامة: جاهز للتحقق وفك التشفير'); $('#pkgInfo').textContent = fmtN(text.length) + ' حرف'; $('#decOut').hidden = true; }
+  $('#pkgIn').addEventListener('input', () => { S.origPkg = null; $('#pkgInfo').textContent = fmtN($('#pkgIn').value.length) + ' حرف'; banner('ready', 'حالة السلامة: جاهز للتحقق وفك التشفير'); });
+  $('#pkgFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; loadPkg(await f.text()); log(`[FILE] Selected for decryption: ${f.name}`, 'info'); };
+  function updKeyUse() { $('#keyUse').textContent = S.keyMode === 'local' ? 'المفتاح المحلي، البصمة:' : 'مفتاح غريب مولّد للتجربة، البصمة:'; $('#decFp').textContent = S.keyMode === 'local' ? S.fp || '...' : S.strangerFp || '...'; }
+
+  async function tamper(kind) {
+    const ta = $('#pkgIn');
+    if (kind === 'reset') {
+      if (S.origPkg !== null) ta.value = S.origPkg; S.origPkg = null; S.keyMode = 'local'; updKeyUse(); banner('ready', 'حالة السلامة: رجعت الحزمة والمفتاح الأصليين'); toast('تم الاسترجاع'); return;
+    }
+    if (kind === 'key') {
+      S.stranger = await makePair(); S.strangerFp = await fingerprint(S.stranger.pubPem); S.keyMode = 'stranger'; updKeyUse();
+      banner('warn', 'مفتاح خاص غريب متفعّل. اضغط «فك التشفير» وشوف النتيجة.'); log('[LAB] Switched to a foreign RSA private key.', 'warn'); return;
+    }
+    let pkg; try { pkg = JSON.parse(ta.value); } catch (e) { toast('الحزمة مش JSON صالح، شفّر الأول أو الصق حزمة'); return; }
+    if (S.origPkg === null) S.origPkg = ta.value;
+    const ct = () => unb64(pkg.ciphertext);
+    if (kind === 'flip') {
+      const c = ct(); c[Math.floor(c.length / 2)] ^= 1; pkg.ciphertext = b64(c);
+      log('[LAB] Flipped 1 bit inside the ciphertext (stored hash kept).', 'warn');
+    } else if (kind === 'forge') {
+      const c = ct(); c[0] ^= 1; pkg.ciphertext = b64(c); pkg.ciphertext_sha256 = await sha256(c);
+      log('[LAB] Changed ciphertext AND recomputed its SHA-256 (attacker forgery).', 'warn');
+    } else if (kind === 'struct') {
+      delete pkg.iv; log('[LAB] Removed the "iv" field from the package.', 'warn');
+    }
+    ta.value = JSON.stringify(pkg, null, 2); $('#decOut').hidden = true;
+    banner('warn', 'الحزمة اتعدلت. اضغط «فك التشفير» وشوف النظام هيكتشف إيه.');
+  }
+  $$('[data-tamper]').forEach(b => b.onclick = () => tamper(b.dataset.tamper));
+
+  function previewOf(bytes, name) {
+    const box = $('#decPreview'); box.textContent = '';
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 || bytes[0] === 0xFF && bytes[1] === 0xD8) {
+      const img = document.createElement('img'); img.alt = name; img.src = URL.createObjectURL(new Blob([bytes], { type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg' })); box.appendChild(img); return;
+    }
+    try {
+      const t = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      const pre = document.createElement('pre'); pre.textContent = t.slice(0, 4000) + (t.length > 4000 ? '\n...' : ''); box.appendChild(pre);
+    } catch (e) {
+      const pre = document.createElement('pre'); pre.className = 'mono'; pre.style.direction = 'ltr'; pre.textContent = 'ملف ثنائي (' + fmtN(bytes.length) + ' بايت)\n' + bytesHex(bytes, 48); box.appendChild(pre);
+    }
+  }
+
+  async function doDecrypt() {
+    if (S.busy) return;
+    const text = $('#pkgIn').value.trim();
+    if (!text) { toast('الصق حزمة .sguard الأول'); return; }
+    setBusy(true); clearLog(); buildPipe('dec'); stage(0); $('#decOut').hidden = true;
+    log('========== STARTING DECRYPTION & INTEGRITY CHECK ==========', 'step');
+    let failAt = 0;
+    try {
+      await S.ready;
+      let iv, eak, ct, oh, ch, name;
+      try {
+        const p = JSON.parse(text);
+        iv = unb64(p.iv); eak = unb64(p.encrypted_aes_key); ct = unb64(p.ciphertext);
+        oh = p.original_sha256; ch = p.ciphertext_sha256; name = p.original_filename;
+        if (typeof oh !== 'string' || typeof ch !== 'string' || typeof name !== 'string') throw new Error('fields');
+      } catch (e) {
+        node(0, 'fail'); banner('bad', 'تلاعب مكتشف: بنية الحزمة تالفة!');
+        log('[ALERT] Package structure is corrupted or tampered!', 'error'); toast('تلاعب مكتشف: بنية الحزمة تالفة'); return;
+      }
+      log(`[Step 1] Loaded container for original file: ${name}`, 'step');
+      await wait(260); stage(1); failAt = 1;
+
+      const cur = await sha256(ct);
+      log('[Step 2] Verifying ciphertext integrity (SHA-256):', 'step');
+      log(`         Expected Hash: ${ch}`, 'info'); log(`         Actual Hash:   ${cur}`, 'info');
+      await wait(260);
+      if (cur !== ch) {
+        node(1, 'fail'); banner('bad', 'تلاعب مكتشف: بصمة SHA-256 للـ ciphertext مش مطابقة!');
+        log('[ALERT] Hash mismatch! File was modified after encryption. Aborting.', 'error'); toast('تلاعب مكتشف'); return;
+      }
+      stage(2); failAt = 2;
+
+      const priv = (S.keyMode === 'local' ? S.pair : S.stranger).priv;
+      let aes;
+      try { aes = new Uint8Array(await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, priv, eak)); }
+      catch (e) {
+        node(2, 'fail'); banner('warn', 'فشل فك التشفير: المفتاح الخاص مش مطابق للمفتاح العام اللي اتشفر بيه!');
+        log('[ERROR] Could not unlock AES key. Wrong RSA Private Key or modified key block.', 'error'); toast('المفتاح الخاص غلط'); return;
+      }
+      log('[Step 3] Unlocked 256-bit AES key using RSA-2048 Private Key.', 'step');
+      await wait(260); stage(3); failAt = 3;
+
+      const key = await crypto.subtle.importKey('raw', aes, 'AES-CBC', false, ['decrypt']);
+      const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, key, ct));
+      log('[Step 4] Decrypted payload using AES-256-CBC.', 'step');
+      await wait(260); stage(4); failAt = 4;
+
+      const dh = await sha256(plain);
+      log('[Step 5] Verifying restored file SHA-256:', 'step');
+      log(`         Original SHA-256:  ${oh}`, 'info'); log(`         Restored SHA-256:  ${dh}`, 'info');
+      await wait(260);
+      if (dh !== oh) {
+        node(4, 'fail'); banner('bad', 'تلاعب مكتشف: بصمة الملف المستعاد مش مطابقة للأصل!');
+        log('[ALERT] Restored file hash does not match original!', 'error'); toast('تلاعب مكتشف'); return;
+      }
+      allDone(); banner('ok', 'السلامة مؤكدة 100%: الملف أصلي ومتعدلش');
+      log('[VERIFIED] Integrity verified 100%.', 'success');
+      $('#decName').textContent = name; previewOf(plain, name);
+      $('#decRows').innerHTML = `<tr><th>SHA-256 الأصلي</th><td class="m"></td></tr><tr><th>SHA-256 المستعاد</th><td class="m"></td></tr><tr><th>النتيجة</th><td style="color:var(--ok);font-weight:600">مطابق</td></tr>`;
+      const cells = $$('#decRows td'); cells[0].textContent = oh; cells[1].textContent = dh;
+      $('#decOut').hidden = false;
+    } catch (e) {
+      node(failAt, 'fail'); banner('bad', 'خطأ في فك التشفير: الملف ممكن يكون متلاعب فيه');
+      log(`[ERROR] Decryption failed: ${e.name === 'OperationError' ? 'bad padding / corrupted data (' + e.name + ')' : e.message}`, 'error'); toast('فشل فك التشفير');
+    } finally { setBusy(false); }
+  }
+  $('#decBtn').onclick = doDecrypt;
+
+  /* ---------- keys tab ---------- */
+  $('#copyPub').onclick = e => copy(S.pair.pubPem, e.currentTarget);
+  $('#copyPriv').onclick = e => copy(S.pair.privPem, e.currentTarget);
+  $('#showPriv').onclick = e => { maskPriv = !maskPriv; $('#privPem').value = maskPriv ? '••••••••  المفتاح الخاص مخفي، اضغط «إظهار»' : S.pair.privPem; e.currentTarget.textContent = maskPriv ? 'إظهار' : 'إخفاء'; };
+  let regenT;
+  $('#regenBtn').onclick = async e => {
+    const b = e.currentTarget;
+    if (!b.dataset.arm) {
+      b.dataset.arm = '1'; b.textContent = 'اضغط تاني للتأكيد (الحزم القديمة مش هتتفك)';
+      regenT = setTimeout(() => { delete b.dataset.arm; b.textContent = 'توليد مفاتيح RSA-2048 جديدة'; }, 4000); return;
+    }
+    clearTimeout(regenT); delete b.dataset.arm; b.textContent = 'جارٍ التوليد...'; b.disabled = true;
+    S.ready = makePair().then(installPair); await S.ready; S.keyMode = 'local'; updKeyUse();
+    b.disabled = false; b.textContent = 'توليد مفاتيح RSA-2048 جديدة'; log('[RSA] Regenerated RSA-2048 key pair successfully.', 'success'); toast('اتولدت مفاتيح جديدة');
+  };
+  $('#impBtn').onclick = async () => {
+    const msg = $('#impMsg');
+    try { const p = await pairFromPrivate($('#impPriv').value); await installPair(p); S.keyMode = 'local'; updKeyUse(); msg.textContent = 'تم الاستيراد'; msg.style.color = 'var(--ok)'; log('[RSA] Imported private key (public key derived).', 'step'); }
+    catch (e) { msg.textContent = 'مفتاح غير صالح، لازم PKCS8 PEM'; msg.style.color = 'var(--bad)'; }
+  };
+
+  /* ---------- avalanche ---------- */
+  async function aval() {
+    const a = await sha256(te.encode($('#avA').value)), b = await sha256(te.encode($('#avB').value));
+    let bits = 0, ha = '', hb = '';
+    for (let i = 0; i < 64; i++) {
+      const same = a[i] === b[i];
+      ha += same ? a[i] : `<mark>${a[i]}</mark>`; hb += same ? b[i] : `<mark>${b[i]}</mark>`;
+      let x = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (x) { bits += x & 1; x >>= 1; }
+    }
+    $('#avHa').innerHTML = 'A: ' + ha; $('#avHb').innerHTML = 'B: ' + hb;
+    $('#avDiff').textContent = bits ? `اختلف ${bits} بت من 256 (${(bits / 2.56).toFixed(1)}%) من تغيير بسيط في النص` : 'النصين متطابقين، فالبصمتين متطابقتين';
+  }
+  $('#avA').addEventListener('input', aval); $('#avB').addEventListener('input', aval);
+
+  /* ---------- docs: concepts, python viewer, mapping ---------- */
+  const GLOSS = [
+    ['Hybrid Encryption', 'التشفير الهجين', 'بنجمع نوعين تشفير: <bdi>Symmetric</bdi> سريع لتشفير الملف نفسه، و<bdi>Asymmetric</bdi> آمن لتبادل المفتاح. ناخد سرعة AES وأمان RSA.'],
+    ['Symmetric Encryption', 'التشفير المتماثل', 'نفس الـ <bdi>Key</bdi> بيشفّر وبيفك (زي AES). سريع جداً، بس المشكلة: إزاي توصّل المفتاح للمستلم من غير ما حد يشوفه؟'],
+    ['Asymmetric Encryption', 'التشفير غير المتماثل', 'زوج مفاتيح: <bdi>Public Key</bdi> بيتشارك مع الكل، و<bdi>Private Key</bdi> سري. اللي يتقفل بالعام ميتفتحش غير بالخاص. ده بيحل مشكلة توصيل المفتاح.'],
+    ['AES-256 / Block Cipher', 'تشفير البلوكات', 'AES بيشتغل على بلوكات <bdi>128-bit</bdi> (16 بايت). الرقم 256 هو طول الـ <bdi>Key</bdi>، يعني 2^256 احتمال ومستحيل تجربتهم كلهم.'],
+    ['CBC Mode & IV', 'وضع CBC والـ IV', 'كل بلوك بيتعمله <bdi>XOR</bdi> مع البلوك المشفر اللي قبله. أول بلوك بيتعمله XOR مع الـ <bdi>IV (Initialization Vector)</bdi> العشوائي، فنفس الملف بيطلع <bdi>Ciphertext</bdi> مختلف كل مرة. الـ IV مش سري بس لازم يكون عشوائي.'],
+    ['PKCS7 Padding', 'الحشو', 'لو حجم الملف مش مضاعف 16 بايت، بنزود بايتات في الآخر قيمة كل واحدة منها عدد البايتات المضافة. وقت الفك الحشو بيتشال، ولو طلع غلط يبقى المفتاح أو الـ ciphertext متلاعب فيه.'],
+    ['RSA-2048', 'خوارزمية RSA', 'أمانها مبني على صعوبة تحليل رقم ضخم (<bdi>2048-bit</bdi>) لعوامله الأولية. بطيئة ومينفعش تشفّر غير بيانات صغيرة، عشان كده بنستخدمها لمفتاح AES بس.'],
+    ['OAEP & MGF1', 'حشو OAEP', '<bdi>Optimal Asymmetric Encryption Padding</bdi>: حشو عشوائي قبل RSA عشان نفس الرسالة تتشفر بشكل مختلف كل مرة. <bdi>MGF1</bdi> دالة بتولّد القناع من SHA-256. أقصى رسالة مع RSA-2048 هي 190 بايت.'],
+    ['SHA-256 / Hash', 'دالة الهاش', 'دالة اتجاه واحد (<bdi>One-way</bdi>) بتحوّل أي حجم لبصمة ثابتة 256-bit. تغيير بسيط في الأصل يغيّر البصمة كلها (<bdi>Avalanche Effect</bdi>)، وده اللي بنكشف بيه التلاعب.'],
+    ['Confidentiality vs Integrity', 'السرية والسلامة', '<bdi>Confidentiality</bdi> يعني محدش يقرا الملف (AES و RSA). <bdi>Integrity</bdi> يعني محدش عدّل فيه (SHA-256). المشروع بيحقق الاتنين مع بعض.'],
+    ['PBKDF2 / Salt', 'اشتقاق المفتاح', '<bdi>KDF</bdi> بتحوّل عبارة مرور لمفتاح 256-bit بتكرار الحساب 100,000 مرة (<bdi>Iterations</bdi>) عشان تبطّأ هجمات التخمين. الـ <bdi>Salt</bdi> العشوائي بيخلي نفس العبارة تدي مفتاح مختلف كل مرة.'],
+    ['PEM / PKCS8 / SPKI / Base64', 'صيغ المفاتيح', '<bdi>PEM</bdi> نص <bdi>Base64</bdi> بين سطري BEGIN و END. <bdi>SPKI</bdi> صيغة المفتاح العام و<bdi>PKCS8</bdi> صيغة الخاص. نفس الصيغ في بايثون والمتصفح، عشان كده بيتفاهموا.'],
+    ['Key Fingerprint', 'بصمة المفتاح', 'هاش SHA-256 للمفتاح العام بتتأكد بيه إن ده المفتاح الصح قبل ما تشفّر بيه، زي ما بتتأكد من هوية شخص.'],
+    ['Two-layer Tamper Detection', 'كشف التلاعب على طبقتين', 'الطبقة الأولى: فحص هاش الـ ciphertext قبل أي فك. الطبقة التانية: فحص هاش الملف الأصلي بعد الفك. لو المهاجم حدّث الهاش الأول، التانية بتمسكه.']
+  ];
+  $('#gloss').innerHTML = GLOSS.map(g => `<article class="panel term"><span class="en">${g[0]}</span><h3>${g[1]}</h3><p>${g[2]}</p></article>`).join('');
+
+  const MAP = [
+    ['توليد بايتات عشوائية', 'os.urandom(16)', 'crypto.getRandomValues(new Uint8Array(16))'],
+    ['حساب SHA-256', 'hashlib.sha256(data).hexdigest()', "crypto.subtle.digest('SHA-256', data)"],
+    ['اشتقاق مفتاح من عبارة', 'PBKDF2HMAC(SHA256, 32, salt, 100_000).derive(pw)', "crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt, iterations:100000}, key, 256)"],
+    ['تشفير AES-256-CBC مع PKCS7', 'PKCS7(128).padder() + Cipher(AES(key), CBC(iv))', "crypto.subtle.encrypt({name:'AES-CBC', iv}, key, data)  // الحشو تلقائي"],
+    ['قفل مفتاح AES بـ RSA-OAEP', 'public_key.encrypt(aes, OAEP(MGF1(SHA256()), SHA256(), None))', "crypto.subtle.encrypt({name:'RSA-OAEP'}, pubKey, aes)  // hash: 'SHA-256'"],
+    ['توليد زوج مفاتيح RSA', 'rsa.generate_private_key(65537, 2048)', "crypto.subtle.generateKey({name:'RSA-OAEP', modulusLength:2048, publicExponent:[1,0,1], hash:'SHA-256'}, true, ['encrypt','decrypt'])"],
+    ['حفظ المفاتيح PEM', 'private_bytes(PEM, PKCS8) / public_bytes(PEM, SubjectPublicKeyInfo)', "exportKey('pkcs8' | 'spki') + Base64 + سطري BEGIN/END"],
+    ['Base64 في الحزمة', 'base64.b64encode(x).decode()', 'btoa(String.fromCharCode(...bytes))'],
+    ['اختيار ملف وحفظه', 'filedialog.askopenfilename / asksaveasfilename', '<input type="file"> + FileReader / File.arrayBuffer()'],
+    ['الواجهة والتبويبات', 'CTkTabview, CTkButton, CTkTextbox', 'HTML + CSS + JavaScript (تبويبات وسجل مباشر)']
+  ];
+  $('#mapRows').innerHTML = MAP.map(r => `<tr><td>${r[0]}</td><td class="m"></td><td class="m"></td></tr>`).join('');
+  [...$('#mapRows').rows].forEach((tr, i) => { tr.cells[1].textContent = MAP[i][1]; tr.cells[2].textContent = MAP[i][2]; });
+
+  const SECS = [
+    { g: 'عام (General)', t: 'المكتبات والإعدادات', en: 'Imports & Config', a: 1, b: 17, d: 'بنستورد <bdi>cryptography</bdi> للتشفير و<bdi>hashlib</bdi> للـ SHA-256 و<bdi>base64</bdi> لتحويل البايتات لنص و<bdi>customtkinter</bdi> للواجهة. وبنحدد أسماء ملفات المفاتيح الافتراضية.', js: 'crypto.subtle (WebCrypto) بيغني عن المكتبات الخارجية', tab: null },
+    { g: 'عام (General)', t: 'بناء الواجهة الرسومية', en: 'GUI layout (CustomTkinter)', a: 20, b: 293, d: 'كلاس <bdi>ShareGuardApp</bdi> بيبني النافذة وثلاث تبويبات: Encrypt و Decrypt & Verify و RSA Keys، وصندوق السجل المباشر. في المحاكي ده اتحوّل لـ HTML و CSS.', js: 'تبويبات الصفحة + السجل المباشر على اليمين', tab: 'enc' },
+    { g: 'عام (General)', t: 'دوال مساعدة للواجهة', en: 'UI helpers', a: 295, b: 371, d: 'تبديل الثيم، كتابة السجل بألوان (<bdi>log</bdi>)، اختيار الملفات والمفاتيح، وتوليد عبارة مرور عشوائية بـ <bdi>os.urandom(24)</bdi>.', js: 'log() و takeFile() و زرار «توليد مفتاح»', tab: 'enc' },
+    { g: 'مفاتيح RSA (Keys)', t: 'توليد وحفظ زوج المفاتيح', en: 'RSA key pair generation', a: 373, b: 402, d: 'لو الملفين مش موجودين، بيتولد زوج <bdi>RSA-2048</bdi> بـ <bdi>public_exponent=65537</bdi>. الخاص بيتحفظ <bdi>PKCS8</bdi> والعام <bdi>SubjectPublicKeyInfo</bdi> بصيغة <bdi>PEM</bdi>.', js: 'makePair() و installPair()', tab: 'keys' },
+    { g: 'مفاتيح RSA (Keys)', t: 'بصمة المفتاح العام', en: 'Public key fingerprint', a: 404, b: 425, d: 'بنحسب <bdi>SHA-256</bdi> لمحتوى ملف المفتاح العام ونعرض أول 32 حرف hex في مجموعات من 4 حروف، وبنعرض المفتاح كمعاينة.', js: 'fingerprint() بنفس الصيغة بالظبط', tab: 'keys' },
+    { g: 'مفاتيح RSA (Keys)', t: 'إعادة توليد المفاتيح', en: 'Regenerate keys', a: 427, b: 440, d: 'بيسأل للتأكيد لأن الملفات المشفرة بالمفتاح القديم مش هتتفك تاني، وبعدين بيولّد زوج جديد.', js: 'زرار التوليد بتأكيد من خطوتين (مفيش confirm في المتصفح)', tab: 'keys' },
+    { g: 'التشفير (Encrypt)', t: 'الخطوة 1: قراءة الملف وبصمته', en: 'Read file + SHA-256', a: 455, b: 460, d: 'بنقرا الملف كبايتات وبنحسب <bdi>original_sha256</bdi>. ده المرجع اللي هنقارن بيه بعد الفك.', js: 'sha256(plain)', tab: 'enc' },
+    { g: 'التشفير (Encrypt)', t: 'الخطوة 2: مفتاح AES', en: 'AES key / PBKDF2', a: 462, b: 483, d: 'لو كتبت عبارة مرور: <bdi>PBKDF2-HMAC-SHA256</bdi> بـ 100,000 دورة و <bdi>Salt</bdi> عشوائي يطلّع مفتاح 32 بايت. لو لأ: مفتاح عشوائي 256-bit. وبنولّد <bdi>IV</bdi> عشوائي 16 بايت.', js: 'crypto.subtle.deriveBits / getRandomValues', tab: 'enc' },
+    { g: 'التشفير (Encrypt)', t: 'الخطوة 3: تشفير المحتوى', en: 'AES-256-CBC + PKCS7', a: 485, b: 497, d: 'بنحشي الملف بـ <bdi>PKCS7</bdi> لحد مضاعف 16 بايت، وبنشفّره بـ <bdi>AES-256-CBC</bdi> ونحسب <bdi>ciphertext_sha256</bdi>.', js: "crypto.subtle.encrypt({name:'AES-CBC', iv})", tab: 'enc' },
+    { g: 'التشفير (Encrypt)', t: 'الخطوة 4: قفل المفتاح بـ RSA', en: 'RSA-OAEP key wrapping', a: 499, b: 517, d: 'بنحمّل المفتاح العام وبنقفل مفتاح AES بـ <bdi>RSA-OAEP</bdi> (MGF1 و SHA-256). الناتج 256 بايت، ومحدش يفتحه غير صاحب المفتاح الخاص.', js: "crypto.subtle.encrypt({name:'RSA-OAEP'}, pub, aes)", tab: 'enc' },
+    { g: 'التشفير (Encrypt)', t: 'الخطوة 5: حزمة .sguard', en: 'Package as JSON', a: 519, b: 541, d: 'بنجمع كل حاجة في JSON: اسم الملف و iv و المفتاح المقفول والبصمتين والـ ciphertext بصيغة Base64، وبنحفظه بامتداد <bdi>.sguard</bdi>.', js: 'JSON.stringify(pkg, null, 2)', tab: 'enc' },
+    { g: 'فك التشفير (Decrypt)', t: 'قراءة الحزمة وفحص بنيتها', en: 'Parse package', a: 556, b: 574, d: 'لو الـ JSON تالف أو ناقص حقل، بيطلع تنبيه <bdi>Tampering Detected</bdi> فوراً.', js: 'try { JSON.parse + unb64 } catch → «بنية الحزمة تالفة»', tab: 'dec' },
+    { g: 'فك التشفير (Decrypt)', t: 'فحص هاش الـ ciphertext', en: 'Ciphertext integrity check', a: 576, b: 595, d: 'قبل أي فك، بنحسب SHA-256 للـ ciphertext ونقارنه بالمخزن. لو اختلف يبقى الملف اتعدل بعد التشفير وبنوقف.', js: 'cur !== ch → فشل', tab: 'dec' },
+    { g: 'فك التشفير (Decrypt)', t: 'فتح مفتاح AES بـ RSA', en: 'RSA unwrap', a: 597, b: 623, d: 'بنحمّل المفتاح الخاص ونفك مفتاح AES. لو المفتاح الخاص غلط أو الكتلة اتعدلت، <bdi>OAEP</bdi> بيفشل وبنعرض «RSA Key Mismatch».', js: "crypto.subtle.decrypt({name:'RSA-OAEP'}, priv, eak)", tab: 'dec' },
+    { g: 'فك التشفير (Decrypt)', t: 'فك AES وإزالة الحشو', en: 'AES decrypt + unpad', a: 625, b: 631, d: 'بنفك الـ ciphertext بالمفتاح والـ IV وبنشيل حشو <bdi>PKCS7</bdi>. لو الحشو غلط بيحصل Exception.', js: "crypto.subtle.decrypt({name:'AES-CBC', iv})", tab: 'dec' },
+    { g: 'فك التشفير (Decrypt)', t: 'مطابقة الأصل وحفظ الملف', en: 'Final SHA-256 + save', a: 633, b: 670, d: 'بنقارن SHA-256 للملف المستعاد بـ <bdi>original_sha256</bdi>. لو طابق يظهر «Integrity Verified 100%» ونحفظ الملف، ولو لأ بنعرض تلاعب.', js: 'dh !== oh → فشل، وإلا عرض الملف المستعاد', tab: 'dec' },
+    { g: 'عام (General)', t: 'نقطة التشغيل', en: 'main', a: 673, b: 675, d: 'بنعمل كائن التطبيق ونشغّل حلقة الواجهة <bdi>mainloop()</bdi>.', js: 'تشغيل الصفحة تلقائياً عند التحميل', tab: null }
+  ];
+  const PY = ($('#pySrc') || {}).textContent || '';
+  const PYL = PY.replace(/\r/g, '').replace(/\n$/, '').split('\n');
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const TOK = /(#.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(import|from|def|class|return|if|else|elif|try|except|with|as|not|and|or|in|is|None|True|False|for|pass|raise|while|finally|self)\b|\b(\d[\d_]*)\b/g;
+  function hl(line) {
+    let out = '', last = 0, m; TOK.lastIndex = 0;
+    while ((m = TOK.exec(line))) {
+      out += esc(line.slice(last, m.index));
+      const cls = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'k' : 'nm';
+      out += `<span class="${cls}">${esc(m[0])}</span>`; last = m.index + m[0].length;
+    }
+    return out + esc(line.slice(last));
+  }
+  const codeEl = $('#code');
+  if (PYL.length > 1) {
+    codeEl.innerHTML = '<div class="code-in">' + PYL.map((l, i) => `<div class="l" data-n="${i + 1}"><span class="ln">${i + 1}</span><span class="tx">${hl(l)}</span></div>`).join('') + '</div>';
+  } else { codeEl.textContent = 'تعذر تحميل الكود.'; }
+  let lastG = '';
+  $('#seclist').innerHTML = SECS.map((s, i) => { const h = s.g !== lastG ? `<h4>${s.g}</h4>` : ''; lastG = s.g; return `${h}<button type="button" class="secbtn" data-i="${i}" aria-pressed="false"><span>${s.t}</span><small>${s.en} · ${s.a}-${s.b}</small></button>`; }).join('');
+  function pickSec(i) {
+    const s = SECS[i];
+    $$('.secbtn').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === i)));
+    $('#explain').innerHTML = `<h3>${s.t} <bdi class="mono" style="color:var(--accent);font-size:12.5px">${s.en}</bdi></h3><p>${s.d}</p><div class="js">JS: ${esc(s.js)}</div>` + (s.tab ? `<div><button class="btn sm primary" type="button" id="tryIt">جرّب الخطوة دي في المحاكي</button></div>` : '');
+    $('#rangeInfo').textContent = `test.py  lines ${s.a}-${s.b}`;
+    $$('#code .l').forEach(el => el.classList.toggle('hl', +el.dataset.n >= s.a && +el.dataset.n <= s.b));
+    const first = codeEl.querySelector(`.l[data-n="${s.a}"]`);
+    if (first) codeEl.scrollTop = Math.max(0, first.offsetTop - 8);
+    const t = $('#tryIt'); if (t) t.onclick = () => { showTab(s.tab); window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); };
+  }
+  $('#seclist').addEventListener('click', e => { const b = e.target.closest('.secbtn'); if (b) pickSec(+b.dataset.i); });
+  pickSec(6);
+  $('#copyPy').onclick = e => copy(PY, e.currentTarget);
+  $$('.dtabs button').forEach(b => b.onclick = () => {
+    $$('.dtabs button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+    ['gloss', 'code', 'map'].forEach(k => $('#d-' + k).hidden = k !== b.dataset.d);
+    if (b.dataset.d === 'code') pickSec(+(($('.secbtn[aria-pressed="true"]') || {}).dataset || {}).i || 0);
+  });
+
+  /* ---------- theme ---------- */
+  $('#themeBtn').onclick = () => {
+    const r = document.documentElement;
+    const cur = r.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    r.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+  };
+  $('#clearLog').onclick = clearLog;
+
+  /* ---------- boot ---------- */
+  buildPipe('enc');
+  aval();
+  log('[INIT] Generating RSA-2048 key pair...', 'dim');
+  S.ready = makePair().then(async p => { await installPair(p); log('[INIT] Generated default RSA-2048 key pair (public_key.pem & private_key.pem, in memory).', 'step'); });
+  S.ready.then(() => { log('[DEMO] Auto-running a sample encryption so you can see the process.', 'dim'); return doEncrypt(true); });
+  window.__sg = { S, doEncrypt, doDecrypt, tamper };
+})();
+</script>
+</body></html>
